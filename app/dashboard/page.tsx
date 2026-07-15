@@ -1,36 +1,113 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { db } from "../lib/lib/firebase";
+import {
+  collection,
+  getDocs,
+  doc,
+  updateDoc
+} from "firebase/firestore";
+
 
 export default function DashboardPage() {
 
-  const [reports,setReports] = useState<any[]>([]);
+
+  const [reports, setReports] = useState<any[]>([]);
+
+
+
+  // ดึงข้อมูลจาก Firebase
+
+  const loadReports = async()=>{
+
+
+    const snapshot = await getDocs(
+      collection(db,"reports")
+    );
+
+
+    const data = snapshot.docs.map((doc)=>({
+
+      id: doc.id,
+
+      ...doc.data()
+
+    }));
+
+
+    setReports(data);
+
+
+  };
+
+
 
 
   useEffect(()=>{
 
-    const data =
-      JSON.parse(localStorage.getItem("reports") || "[]");
-
-    setReports(data);
+    loadReports();
 
   },[]);
+
+
+
+
+
+  // เปลี่ยนสถานะ
+
+  const updateStatus = async(
+    id:string,
+    status:string
+  )=>{
+
+
+    await updateDoc(
+
+      doc(db,"reports",id),
+
+      {
+
+        status:status
+
+      }
+
+    );
+
+
+    loadReports();
+
+
+  };
+
+
 
 
 
   const total = reports.length;
 
 
+
   const pending =
     reports.filter(
-      (item)=>item.status==="รอตรวจสอบ"
+      item=>item.status==="รอตรวจสอบ"
     ).length;
+
+
+
+  const helping =
+    reports.filter(
+      item=>item.status==="กำลังช่วยเหลือ"
+    ).length;
+
 
 
   const done =
     reports.filter(
-      (item)=>item.status==="แก้ไขแล้ว"
+      item=>item.status==="แก้ไขแล้ว"
     ).length;
+
+
 
 
 
@@ -40,60 +117,81 @@ export default function DashboardPage() {
 
 
       <h1 className="text-3xl font-bold text-purple-700">
+
         📊 Dashboard ครู
+
       </h1>
 
 
       <p className="text-gray-600 mt-2">
+
         ระบบติดตามปัญหา Cyberbullying ภายในโรงเรียน
+
       </p>
 
 
 
-      {/* Summary Cards */}
-
-      <div className="grid grid-cols-3 gap-6 mt-8">
 
 
-        <div className="bg-white rounded-2xl shadow p-6">
+      <div className="grid grid-cols-4 gap-5 mt-8">
 
-          <p className="text-gray-500">
-            จำนวนเคสทั้งหมด
-          </p>
+
+        <div className="bg-white rounded-xl shadow p-5">
+
+          <p>เคสทั้งหมด</p>
 
           <h2 className="text-4xl font-bold text-purple-700">
+
             {total}
+
           </h2>
 
         </div>
 
 
 
-        <div className="bg-white rounded-2xl shadow p-6">
+        <div className="bg-white rounded-xl shadow p-5">
 
-          <p className="text-gray-500">
-            รอตรวจสอบ
-          </p>
+          <p>รอตรวจสอบ</p>
 
           <h2 className="text-4xl font-bold text-blue-600">
+
             {pending}
+
           </h2>
 
         </div>
 
 
 
-        <div className="bg-white rounded-2xl shadow p-6">
 
-          <p className="text-gray-500">
-            ดำเนินการแล้ว
-          </p>
+        <div className="bg-white rounded-xl shadow p-5">
+
+          <p>กำลังช่วยเหลือ</p>
+
+          <h2 className="text-4xl font-bold text-orange-600">
+
+            {helping}
+
+          </h2>
+
+        </div>
+
+
+
+
+        <div className="bg-white rounded-xl shadow p-5">
+
+          <p>แก้ไขแล้ว</p>
 
           <h2 className="text-4xl font-bold text-green-600">
+
             {done}
+
           </h2>
 
         </div>
+
 
 
       </div>
@@ -101,102 +199,153 @@ export default function DashboardPage() {
 
 
 
-      {/* Table */}
-
-      <div className="bg-white rounded-2xl shadow mt-8 p-6">
 
 
-        <h2 className="text-xl font-bold mb-4">
+      <div className="bg-white rounded-xl shadow mt-8 p-6">
+
+
+        <h2 className="text-xl font-bold mb-5">
+
           📋 รายการแจ้งเหตุ
+
         </h2>
 
 
 
-        {
-          reports.length===0 ?
 
-          <p className="text-gray-500">
-            ยังไม่มีข้อมูลการแจ้งเหตุ
-          </p>
+        <table className="w-full">
 
 
-          :
+          <thead>
+
+            <tr className="border-b">
+
+              <th className="p-3 text-left">
+                ประเภท
+              </th>
 
 
-          <table className="w-full">
+              <th className="p-3 text-left">
+                รายละเอียด
+              </th>
 
 
-            <thead>
+              <th className="p-3 text-left">
+                วันที่
+              </th>
 
-              <tr className="border-b">
 
-                <th className="text-left p-3">
-                  ประเภท
-                </th>
+              <th className="p-3 text-left">
+                สถานะ
+              </th>
 
-                <th className="text-left p-3">
-                  รายละเอียด
-                </th>
 
-                <th className="text-left p-3">
-                  วันที่
-                </th>
+            </tr>
 
-                <th className="text-left p-3">
-                  สถานะ
-                </th>
-
-              </tr>
-
-            </thead>
+          </thead>
 
 
 
-            <tbody>
+          <tbody>
 
-            {
-              reports.map((item)=>(
 
-                <tr
-                  key={item.id}
-                  className="border-b"
+          {
+
+          reports.map((item)=>(
+
+
+            <tr
+              key={item.id}
+              className="border-b"
+            >
+
+
+              <td className="p-3">
+
+                {item.type}
+
+              </td>
+
+
+
+              <td className="p-3">
+
+                {item.detail}
+
+              </td>
+
+
+
+
+              <td className="p-3">
+
+                {item.date}
+
+              </td>
+
+
+
+
+              <td className="p-3">
+
+
+                <select
+
+                  className="border rounded p-2"
+
+                  value={item.status}
+
+                  onChange={(e)=>
+
+                    updateStatus(
+                      item.id,
+                      e.target.value
+                    )
+
+                  }
+
                 >
 
-                  <td className="p-3">
-                    {item.type}
-                  </td>
+
+                  <option>
+                    รอตรวจสอบ
+                  </option>
 
 
-                  <td className="p-3">
-                    {item.detail}
-                  </td>
+                  <option>
+                    กำลังช่วยเหลือ
+                  </option>
 
 
-                  <td className="p-3">
-                    {item.date}
-                  </td>
+                  <option>
+                    แก้ไขแล้ว
+                  </option>
 
 
-                  <td className="p-3 text-blue-600">
-                    {item.status}
-                  </td>
+                </select>
 
 
-                </tr>
+              </td>
 
 
-              ))
-            }
-
-            </tbody>
+            </tr>
 
 
-          </table>
+          ))
 
-        }
+
+          }
+
+
+          </tbody>
+
+
+        </table>
+
 
 
       </div>
+
 
 
     </main>

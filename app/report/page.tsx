@@ -1,127 +1,332 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { db } from "../lib/lib/firebase";
+import { collection, addDoc } from "firebase/firestore";
+
 
 export default function ReportPage() {
 
-  const [type,setType] = useState("");
-  const [detail,setDetail] = useState("");
 
-  function submitReport(){
+  const [form, setForm] = useState({
 
-    const oldReports =
-      JSON.parse(localStorage.getItem("reports") || "[]");
+    name: "",
+    grade: "",
+    type: "",
+    detail: "",
+
+  });
+
+
+
+  useEffect(() => {
+
+
+    const params = new URLSearchParams(
+      window.location.search
+    );
+
+
+    const aiMessage = params.get("message");
+
+
+
+    if(aiMessage){
+
+
+      setForm({
+
+        name:"",
+        grade:"",
+        type:"Cyberbullying จากการสนทนา AI",
+        detail:aiMessage,
+
+      });
+
+
+    }
+
+
+  },[]);
+
+
+
+
+
+
+  const submitReport = async () => {
+
+
+    if(!form.detail){
+
+      alert("กรุณากรอกรายละเอียดเหตุการณ์");
+
+      return;
+
+    }
+
 
 
     const newReport = {
 
-      id: Date.now(),
 
-      type:type,
+      ...form,
 
-      detail:detail,
 
       status:"รอตรวจสอบ",
 
-      date:new Date().toLocaleDateString("th-TH")
+
+      date:new Date()
+      .toLocaleDateString("th-TH")
+
 
     };
 
 
-    localStorage.setItem(
-      "reports",
-      JSON.stringify([
-        ...oldReports,
+
+
+    try{
+
+
+      await addDoc(
+
+        collection(db,"reports"),
+
         newReport
-      ])
-    );
+
+      );
 
 
-    alert("ส่งเรื่องแจ้งเหตุเรียบร้อยแล้ว");
 
-    setType("");
-    setDetail("");
+      alert(
+        "ส่งแจ้งเหตุเรียบร้อยแล้ว"
+      );
 
-  }
+
+
+      setForm({
+
+        name:"",
+        grade:"",
+        type:"",
+        detail:"",
+
+      });
+
+
+
+    }
+    catch(error){
+
+
+      console.log(error);
+
+      alert(
+        "เกิดข้อผิดพลาดในการส่งข้อมูล"
+      );
+
+
+    }
+
+
+  };
+
+
 
 
 
   return (
 
-    <main className="min-h-screen bg-gray-100 p-8">
 
-      <div className="max-w-3xl mx-auto bg-white rounded-2xl shadow p-8">
+    <main className="min-h-screen bg-purple-50 p-8">
 
-        <h1 className="text-3xl font-bold text-purple-700">
-          📢 แจ้งปัญหา Cyberbullying
+
+      <div className="max-w-xl mx-auto bg-white rounded-xl shadow p-6">
+
+
+        <h1 className="text-2xl font-bold text-purple-700 mb-5">
+
+          🛡️ Cyber Care แจ้งเหตุ Cyberbullying
+
         </h1>
 
 
-        <select
-
-          value={type}
-
-          onChange={(e)=>setType(e.target.value)}
-
-          className="w-full border rounded-xl p-3 mt-6"
-
-        >
-
-          <option value="">
-            เลือกประเภทปัญหา
-          </option>
-
-          <option>
-            การล้อเลียนออนไลน์
-          </option>
-
-          <option>
-            ข้อความรุนแรง
-          </option>
-
-          <option>
-            เผยแพร่ข้อมูลส่วนตัว
-          </option>
-
-          <option>
-            การข่มขู่
-          </option>
-
-        </select>
 
 
+        <input
 
-        <textarea
+          className="border p-2 w-full mb-3 rounded"
 
-          value={detail}
+          placeholder="ชื่อผู้แจ้ง (ไม่ระบุก็ได้)"
 
-          onChange={(e)=>setDetail(e.target.value)}
+          value={form.name}
 
-          className="w-full border rounded-xl p-3 mt-4 h-32"
+          onChange={(e)=>
 
-          placeholder="อธิบายเหตุการณ์"
+            setForm({
+
+              ...form,
+
+              name:e.target.value
+
+            })
+
+          }
 
         />
 
 
 
-        <button
 
-          onClick={submitReport}
 
-          className="bg-purple-600 text-white px-6 py-3 rounded-xl mt-5"
+        <input
+
+          className="border p-2 w-full mb-3 rounded"
+
+          placeholder="ระดับชั้น"
+
+          value={form.grade}
+
+          onChange={(e)=>
+
+            setForm({
+
+              ...form,
+
+              grade:e.target.value
+
+            })
+
+          }
+
+        />
+
+
+
+
+
+        <select
+
+          className="border p-2 w-full mb-3 rounded"
+
+          value={form.type}
+
+          onChange={(e)=>
+
+            setForm({
+
+              ...form,
+
+              type:e.target.value
+
+            })
+
+          }
 
         >
 
-          ส่งเรื่องแจ้งเหตุ
+
+          <option value="">
+
+            เลือกประเภทปัญหา
+
+          </option>
+
+
+          <option>
+
+            Cyberbullying จากการสนทนา AI
+
+          </option>
+
+
+          <option>
+
+            ด่าทอ ล้อเลียน
+
+          </option>
+
+
+          <option>
+
+            เผยแพร่ข้อมูลส่วนตัว
+
+          </option>
+
+
+          <option>
+
+            ข่มขู่
+
+          </option>
+
+
+          <option>
+
+            ปลอมบัญชี
+
+          </option>
+
+
+        </select>
+
+
+
+
+
+
+        <textarea
+
+          className="border p-2 w-full mb-3 rounded h-32"
+
+          placeholder="รายละเอียดเหตุการณ์"
+
+          value={form.detail}
+
+          onChange={(e)=>
+
+            setForm({
+
+              ...form,
+
+              detail:e.target.value
+
+            })
+
+          }
+
+        />
+
+
+
+
+
+        <button
+
+
+          onClick={submitReport}
+
+
+          className="bg-purple-600 text-white px-5 py-2 rounded-lg"
+
+
+        >
+
+          📢 ส่งแจ้งเหตุ
+
 
         </button>
 
 
+
+
       </div>
+
 
     </main>
 
-  )
+
+  );
+
 
 }
