@@ -8,8 +8,8 @@ export default function QRPage() {
   const qrRef = useRef<HTMLDivElement>(null);
 
 
-  const reportURL =
-    "https://cyber-buddy-ai-ykej.vercel.app/report";
+
+    const reportURL = "https://cyber-buddy-ai-ykej.vercel.app/report";
 
 
   const downloadQR = () => {

@@ -1,218 +1,191 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { signOut } from "firebase/auth";
+import { auth } from "../lib/firebase";
 
-type ChatMessage = {
-  role: "ai" | "user";
+type Message = {
+  role: "user" | "ai";
   text: string;
-  sourceMessage?: string;
-};
-
-type ChatMessage = {
-  role: "ai" | "user";
-  text: string;
-  sourceMessage?: string;
 };
 
 export default function ChatPage() {
+  const router = useRouter();
 
   const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  const [chat, setChat] = useState<ChatMessage[]>([
+  const [chat, setChat] = useState<Message[]>([
     {
       role: "ai",
-      text: "สวัสดีครับ 🤖 ผมคือ Cyber Buddy AI\nมีเรื่องอะไรอยากปรึกษาเกี่ยวกับโลกออนไลน์ไหมครับ?"
-    }
+      text:
+        "สวัสดีครับ 😊\n\nฉันคือ CyberBuddyAI\nผู้ช่วยให้คำปรึกษาเรื่อง Cyberbullying\n\nคุณสามารถเล่าเหตุการณ์ที่เกิดขึ้นได้เลย",
+    },
   ]);
 
-
-  const sendMessage = () => {
-
+  async function sendMessage() {
     if (!message.trim()) return;
 
+    const userText = message;
 
-    const userMessage = {
-      role: "user",
-      text: message
-    };
+    setChat((prev) => [
+      ...prev,
+      {
+        role: "user",
+        text: userText,
+      },
+    ]);
 
+    setMessage("");
+    setLoading(true);
 
-    let reply = "";
+    try {
+      const res = await fetch("/api/chat", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          message: userText,
+        }),
+      });
 
+      const data = await res.json();
 
-    const lower = message.toLowerCase();
-
-
-    if (
-      lower.includes("โดนด่า") ||
-      lower.includes("ล้อ") ||
-      lower.includes("แกล้ง") ||
-      lower.includes("บูลลี่")
-    ) {
-
-      reply =
-        "ขอบคุณที่เล่าให้ฟังนะครับ 💙\n\n" +
-        "สิ่งที่เกิดขึ้นอาจเข้าข่าย Cyberbullying\n" +
-        "แนะนำให้เก็บหลักฐาน เช่น ภาพหน้าจอ และแจ้งครูหรือผู้ใหญ่ที่ไว้ใจได้";
-
-    } 
-    
-    else if (
-      lower.includes("ขู่") ||
-      lower.includes("กลัว")
-    ) {
-
-      reply =
-        "ถ้ามีคนข่มขู่ทางออนไลน์ อย่าตอบโต้ด้วยความรุนแรงนะครับ\n\n" +
-        "ควรเก็บหลักฐานและขอความช่วยเหลือจากผู้ใหญ่ทันที";
-
+      setChat((prev) => [
+        ...prev,
+        {
+          role: "ai",
+          text:
+            data.reply ??
+            "ขออภัยครับ ระบบไม่สามารถตอบกลับได้ในขณะนี้",
+        },
+      ]);
+    } catch (error) {
+      setChat((prev) => [
+        ...prev,
+        {
+          role: "ai",
+          text: "เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง",
+        },
+      ]);
     }
 
-   else {
-
-  reply =
-    "ผมพร้อมรับฟังนะครับ 😊\n" +
-    "ลองเล่าเหตุการณ์เพิ่มเติมได้เลย";
-
-}
-
-
-setChat([
-  ...chat,
-  {
-    role: "user",
-    text: message
-  },
-  {
-    role: "ai",
-    text: reply,
-    sourceMessage: message
+    setLoading(false);
   }
-]);
 
+  async function logout() {
+    await signOut(auth);
+    router.push("/login");
+  }
 
-setMessage("");
+  function report() {
+    const lastMessage =
+      [...chat]
+        .reverse()
+        .find((m) => m.role === "user")
+        ?.text || "";
 
-  };
-
-
+    router.push(
+      `/report?message=${encodeURIComponent(lastMessage)}`
+    );
+  }
 
   return (
+    <main className="min-h-screen bg-gradient-to-br from-purple-100 to-blue-100 p-5">
 
-    <main className="min-h-screen bg-purple-50 p-8">
+      <div className="max-w-3xl mx-auto bg-white rounded-3xl shadow-xl overflow-hidden">
 
+        {/* Header */}
+        <div className="bg-purple-700 text-white p-5 flex justify-between items-center">
 
-      <div className="max-w-3xl mx-auto bg-white rounded-2xl shadow p-6">
+          <div>
+            <h1 className="text-2xl font-bold">
+              🤖 CyberBuddyAI
+            </h1>
 
+            <p className="text-sm">
+              🟢 พร้อมให้คำปรึกษาเรื่อง Cyberbullying
+            </p>
+          </div>
 
-        <h1 className="text-3xl font-bold text-purple-700 mb-5">
-          🤖 Cyber Buddy AI
-        </h1>
+          <button
+            onClick={logout}
+            className="bg-red-500 hover:bg-red-600 px-4 py-2 rounded-xl"
+          >
+            ออกจากระบบ
+          </button>
 
+        </div>
 
-        <div className="h-[450px] overflow-y-auto space-y-4 mb-5">
-
+        {/* Chat */}
+        <div className="h-[500px] overflow-y-auto p-5 space-y-4">
 
           {chat.map((item, index) => (
 
-            <div
-              key={index}
-              className={
-                item.role === "user"
-                ? "text-right"
-                : "text-left"
-              }
-            >
-
+            <div key={index}>
 
               <div
                 className={
                   item.role === "user"
-                  ? "inline-block bg-purple-600 text-white p-3 rounded-xl max-w-md"
-                  : "inline-block bg-gray-100 p-3 rounded-xl max-w-md"
+                    ? "bg-blue-600 text-white p-4 rounded-2xl max-w-[80%] ml-auto whitespace-pre-line"
+                    : "bg-purple-100 text-gray-800 p-4 rounded-2xl max-w-[80%] whitespace-pre-line"
                 }
               >
-
-
-                <p className="whitespace-pre-line">
-                  {item.text}
-                </p>
-
-
-                {item.role === "ai" &&
-                 item.text.includes("Cyberbullying") && (
-
-                  <a
-  href={`/report?message=${encodeURIComponent(chat[index - 1]?.text || "")}`}
-  className="inline-block mt-3 bg-red-500 text-white px-4 py-2 rounded-lg"
->
-  📢 ต้องการแจ้งเหตุ
-</a>
-
-                )}
-
-
+                {item.text}
               </div>
-
 
             </div>
 
           ))}
 
+          {loading && (
+            <div className="bg-purple-100 p-4 rounded-2xl max-w-[80%]">
+              🤖 CyberBuddyAI กำลังคิด...
+            </div>
+          )}
 
         </div>
 
+        {/* Input */}
+        <div className="border-t p-4">
 
+          <div className="flex gap-3">
 
-        <div className="flex gap-3">
+            <input
+              className="flex-1 border rounded-xl p-3"
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  sendMessage();
+                }
+              }}
+              placeholder="พิมพ์ข้อความที่ต้องการปรึกษา..."
+            />
 
+            <button
+              onClick={sendMessage}
+              disabled={loading}
+              className="bg-purple-600 disabled:bg-gray-400 text-white px-6 rounded-xl"
+            >
+              ส่ง 🚀
+            </button>
 
-          <input
-
-            className="flex-1 border rounded-xl p-3"
-
-            placeholder="พิมพ์ข้อความเพื่อปรึกษา..."
-
-            value={message}
-
-            onChange={(e)=>
-              setMessage(e.target.value)
-            }
-
-
-            onKeyDown={(e)=>{
-
-              if(e.key === "Enter")
-                sendMessage();
-
-            }}
-
-          />
-
-
+          </div>
 
           <button
-
-            onClick={sendMessage}
-
-            className="bg-purple-700 text-white px-5 rounded-xl"
-
+            onClick={report}
+            className="w-full mt-4 bg-red-600 hover:bg-red-700 text-white p-3 rounded-xl"
           >
-
-            ส่ง
-
+            🚨 แจ้งเหตุ Cyberbullying
           </button>
 
-
         </div>
-
-
 
       </div>
 
-
     </main>
-
   );
-
 }

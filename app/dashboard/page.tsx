@@ -1,355 +1,211 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { db } from "../lib/lib/firebase";
+import { useRouter } from "next/navigation";
+import { db, auth } from "../lib/firebase";
 import {
   collection,
   getDocs,
+  orderBy,
+  query,
   doc,
-  updateDoc
+  updateDoc,
 } from "firebase/firestore";
+import { signOut } from "firebase/auth";
 
+type Report = {
+  id: string;
+  message: string;
+  level: string;
+  status: string;
+  createdAt?: any;
+};
 
 export default function DashboardPage() {
+  const router = useRouter();
 
+  const [reports, setReports] = useState<Report[]>([]);
 
-  const [reports, setReports] = useState<any[]>([]);
-
-
-
-  // ดึงข้อมูลจาก Firebase
-
-  const loadReports = async()=>{
-
-
-    const snapshot = await getDocs(
-      collection(db,"reports")
-    );
-
-
-    const data = snapshot.docs.map((doc)=>({
-
-      id: doc.id,
-
-      ...doc.data()
-
-    }));
-
-
-    setReports(data);
-
-
-  };
-
-
-
-
-  useEffect(()=>{
-
+  useEffect(() => {
     loadReports();
+  }, []);
 
-  },[]);
+  async function loadReports() {
+    try {
+      const q = query(
+        collection(db, "reports"),
+        orderBy("createdAt", "desc")
+      );
 
+      const snapshot = await getDocs(q);
 
+      const data = snapshot.docs.map((doc) => ({
+        id: doc.id,
+        ...doc.data(),
+      })) as Report[];
 
+      setReports(data);
+    } catch (error) {
+      console.error(error);
+    }
+  }
 
+  async function updateStatus(id: string, status: string) {
+    try {
+      await updateDoc(doc(db, "reports", id), {
+        status,
+      });
 
-  // เปลี่ยนสถานะ
+      loadReports();
+    } catch (error) {
+      console.error(error);
+    }
+  }
 
-  const updateStatus = async(
-    id:string,
-    status:string
-  )=>{
-
-
-    await updateDoc(
-
-      doc(db,"reports",id),
-
-      {
-
-        status:status
-
-      }
-
-    );
-
-
-    loadReports();
-
-
-  };
-
-
-
-
-
-  const total = reports.length;
-
-
-
-  const pending =
-    reports.filter(
-      item=>item.status==="รอตรวจสอบ"
-    ).length;
-
-
-
-  const helping =
-    reports.filter(
-      item=>item.status==="กำลังช่วยเหลือ"
-    ).length;
-
-
-
-  const done =
-    reports.filter(
-      item=>item.status==="แก้ไขแล้ว"
-    ).length;
-
-
-
-
+  async function logout() {
+    await signOut(auth);
+    router.push("/login");
+  }
 
   return (
+    <main className="min-h-screen bg-gray-100 p-6">
 
-    <main className="min-h-screen bg-gray-100 p-8">
+      <div className="max-w-5xl mx-auto">
 
+        <div className="flex justify-between items-center mb-6">
 
-      <h1 className="text-3xl font-bold text-purple-700">
+          <h1 className="text-3xl font-bold text-purple-700">
+            📊 CyberBuddyAI Dashboard
+          </h1>
 
-        📊 Dashboard ครู
+          <div className="flex gap-3">
 
-      </h1>
+            <button
+              onClick={loadReports}
+              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl"
+            >
+              🔄 รีเฟรช
+            </button>
 
+            <button
+              onClick={logout}
+              className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-xl"
+            >
+              ออกจากระบบ
+            </button>
 
-      <p className="text-gray-600 mt-2">
-
-        ระบบติดตามปัญหา Cyberbullying ภายในโรงเรียน
-
-      </p>
-
-
-
-
-
-      <div className="grid grid-cols-4 gap-5 mt-8">
-
-
-        <div className="bg-white rounded-xl shadow p-5">
-
-          <p>เคสทั้งหมด</p>
-
-          <h2 className="text-4xl font-bold text-purple-700">
-
-            {total}
-
-          </h2>
+          </div>
 
         </div>
 
+        <div className="bg-white rounded-xl shadow p-5 mb-6">
 
-
-        <div className="bg-white rounded-xl shadow p-5">
-
-          <p>รอตรวจสอบ</p>
-
-          <h2 className="text-4xl font-bold text-blue-600">
-
-            {pending}
-
+          <h2 className="text-xl font-bold">
+            จำนวนรายงานทั้งหมด
           </h2>
+
+          <p className="text-4xl text-purple-600 font-bold">
+            {reports.length}
+          </p>
 
         </div>
 
+        <div className="space-y-4">
 
+          {reports.map((report) => (
 
-
-        <div className="bg-white rounded-xl shadow p-5">
-
-          <p>กำลังช่วยเหลือ</p>
-
-          <h2 className="text-4xl font-bold text-orange-600">
-
-            {helping}
-
-          </h2>
-
-        </div>
-
-
-
-
-        <div className="bg-white rounded-xl shadow p-5">
-
-          <p>แก้ไขแล้ว</p>
-
-          <h2 className="text-4xl font-bold text-green-600">
-
-            {done}
-
-          </h2>
-
-        </div>
-
-
-
-      </div>
-
-
-
-
-
-
-      <div className="bg-white rounded-xl shadow mt-8 p-6">
-
-
-        <h2 className="text-xl font-bold mb-5">
-
-          📋 รายการแจ้งเหตุ
-
-        </h2>
-
-
-
-
-        <table className="w-full">
-
-
-          <thead>
-
-            <tr className="border-b">
-
-              <th className="p-3 text-left">
-                ประเภท
-              </th>
-
-
-              <th className="p-3 text-left">
-                รายละเอียด
-              </th>
-
-
-              <th className="p-3 text-left">
-                วันที่
-              </th>
-
-
-              <th className="p-3 text-left">
-                สถานะ
-              </th>
-
-
-            </tr>
-
-          </thead>
-
-
-
-          <tbody>
-
-
-          {
-
-          reports.map((item)=>(
-
-
-            <tr
-              key={item.id}
-              className="border-b"
+            <div
+              key={report.id}
+              className="bg-white rounded-xl shadow p-5"
             >
 
+              <h3 className="font-bold text-lg">
+                📝 รายละเอียดเหตุการณ์
+              </h3>
 
-              <td className="p-3">
+              <p className="mt-3 whitespace-pre-line">
+                {report.message}
+              </p>
 
-                {item.type}
+              <div className="flex flex-wrap gap-3 mt-4">
 
-              </td>
+                <span className="bg-yellow-100 px-3 py-1 rounded">
+                  ระดับ: {report.level}
+                </span>
 
-
-
-              <td className="p-3">
-
-                {item.detail}
-
-              </td>
-
-
-
-
-              <td className="p-3">
-
-                {item.date}
-
-              </td>
-
-
-
-
-              <td className="p-3">
-
-
-                <select
-
-                  className="border rounded p-2"
-
-                  value={item.status}
-
-                  onChange={(e)=>
-
-                    updateStatus(
-                      item.id,
-                      e.target.value
-                    )
-
-                  }
-
+                <span
+                  className={`px-3 py-1 rounded text-white ${
+                    report.status === "รอตรวจสอบ"
+                      ? "bg-yellow-500"
+                      : report.status === "กำลังดำเนินการ"
+                      ? "bg-blue-600"
+                      : "bg-green-600"
+                  }`}
                 >
+                  {report.status}
+                </span>
 
+              </div>
 
-                  <option>
-                    รอตรวจสอบ
-                  </option>
+              <div className="flex gap-3 mt-5">
 
+                <button
+                  onClick={() =>
+                    updateStatus(
+                      report.id,
+                      "กำลังดำเนินการ"
+                    )
+                  }
+                  className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg"
+                >
+                  กำลังดำเนินการ
+                </button>
 
-                  <option>
-                    กำลังช่วยเหลือ
-                  </option>
+                <button
+                  onClick={() =>
+                    updateStatus(
+                      report.id,
+                      "เสร็จสิ้น"
+                    )
+                  }
+                  className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg"
+                >
+                  เสร็จสิ้น
+                </button>
 
+              </div>
 
-                  <option>
-                    แก้ไขแล้ว
-                  </option>
+              {report.createdAt && (
 
+                <p className="text-sm text-gray-500 mt-4">
 
-                </select>
+                  📅{" "}
+                  {report.createdAt
+                    .toDate()
+                    .toLocaleString("th-TH")}
 
+                </p>
 
-              </td>
+              )}
 
+            </div>
 
-            </tr>
+          ))}
 
+          {reports.length === 0 && (
 
-          ))
+            <div className="bg-white rounded-xl shadow p-5 text-center text-gray-500">
 
+              ยังไม่มีรายงาน
 
-          }
+            </div>
 
+          )}
 
-          </tbody>
-
-
-        </table>
-
-
+        </div>
 
       </div>
 
-
-
     </main>
-
   );
-
 }
