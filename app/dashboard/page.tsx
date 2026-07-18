@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { db, auth } from "../lib/firebase";
+import { onAuthStateChanged } from "firebase/auth";
 import {
   collection,
   getDocs,
@@ -27,8 +28,29 @@ export default function DashboardPage() {
   const [reports, setReports] = useState<Report[]>([]);
 
   useEffect(() => {
+
+  const unsubscribe = onAuthStateChanged(auth, (user) => {
+
+    if (!user) {
+      router.push("/login");
+      return;
+    }
+
+
+    if (user.email !== "teacher@test.com") {
+      router.push("/chat");
+      return;
+    }
+
+
     loadReports();
-  }, []);
+
+  });
+
+
+  return () => unsubscribe();
+
+}, []);
 
   async function loadReports() {
     try {

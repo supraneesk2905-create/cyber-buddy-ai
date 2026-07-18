@@ -5,7 +5,7 @@ import { QRCodeCanvas } from "qrcode.react";
 export default function QRPage(){
 
   const reportURL =
-  "https://cyber-buddy-ai-ftf7.vercel.app/report";
+"https://cyber-buddy-ai-ftf7.vercel.app/login";
 
 
   return (
