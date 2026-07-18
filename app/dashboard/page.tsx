@@ -99,7 +99,38 @@ export default function DashboardPage() {
         </div>
 
         <div className="bg-white rounded-xl shadow p-5 mb-6">
+<div className="grid grid-cols-3 gap-4 mb-6">
 
+  <div className="bg-yellow-100 p-4 rounded-xl">
+    <p>รอตรวจสอบ</p>
+    <h2 className="text-3xl font-bold">
+      {reports.filter(
+        r => r.status === "รอตรวจสอบ"
+      ).length}
+    </h2>
+  </div>
+
+
+  <div className="bg-blue-100 p-4 rounded-xl">
+    <p>กำลังดำเนินการ</p>
+    <h2 className="text-3xl font-bold">
+      {reports.filter(
+        r => r.status === "กำลังดำเนินการ"
+      ).length}
+    </h2>
+  </div>
+
+
+  <div className="bg-green-100 p-4 rounded-xl">
+    <p>แก้ไขแล้ว</p>
+    <h2 className="text-3xl font-bold">
+      {reports.filter(
+        r => r.status === "แก้ไขแล้ว"
+      ).length}
+    </h2>
+  </div>
+
+</div>
           <h2 className="text-xl font-bold">
             จำนวนรายงานทั้งหมด
           </h2>
@@ -164,9 +195,9 @@ export default function DashboardPage() {
                 <button
                   onClick={() =>
                     updateStatus(
-                      report.id,
-                      "เสร็จสิ้น"
-                    )
+  report.id,
+  "แก้ไขแล้ว"
+)
                   }
                   className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg"
                 >
