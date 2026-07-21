@@ -37,6 +37,7 @@ export default function LoginPage() {
 
       const role = userDoc.data().role;
 
+console.log("ROLE =", role);
       if (role === "teacher") {
         router.push("/dashboard");
       } else {

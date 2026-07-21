@@ -56,12 +56,6 @@ export default function Sidebar() {
  📱 QR แจ้งเหตุ
 </Link>
 
-        <Link
- href="/dashboard"
- className="block w-full p-3 rounded-xl hover:bg-purple-700"
->
- 📊 Dashboard ครู
-</Link>
 
 
       </nav>

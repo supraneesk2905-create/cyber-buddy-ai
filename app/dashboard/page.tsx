@@ -1,18 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { db, auth } from "../lib/firebase";
-import { onAuthStateChanged } from "firebase/auth";
+import { auth, db } from "../lib/firebase";
+import {
+  onAuthStateChanged,
+  signOut,
+} from "firebase/auth";
+
 import {
   collection,
+  doc,
+  getDoc,
   getDocs,
   orderBy,
   query,
-  doc,
   updateDoc,
 } from "firebase/firestore";
-import { signOut } from "firebase/auth";
 
 type Report = {
   id: string;
@@ -23,37 +27,72 @@ type Report = {
 };
 
 export default function DashboardPage() {
+
   const router = useRouter();
 
   const [reports, setReports] = useState<Report[]>([]);
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [teacherEmail, setTeacherEmail] = useState("");
 
   useEffect(() => {
 
-  const unsubscribe = onAuthStateChanged(auth, (user) => {
+    const unsubscribe = onAuthStateChanged(
+      auth,
+      async (user) => {
 
-    if (!user) {
-      router.push("/login");
-      return;
-    }
+        if (!user) {
+          router.replace("/login");
+          return;
+        }
 
+        setTeacherEmail(user.email || "");
 
-    if (user.email !== "teacher@test.com") {
-      router.push("/chat");
-      return;
-    }
+        try {
 
+          const userDoc = await getDoc(
+            doc(db, "users", user.uid)
+          );
 
-    loadReports();
+          if (!userDoc.exists()) {
+            alert("ไม่พบข้อมูลผู้ใช้");
+            await signOut(auth);
+            router.replace("/login");
+            return;
+          }
 
-  });
+          const role = userDoc.data().role;
 
+alert("Email : " + user.email);
+alert("Role : " + role);
 
-  return () => unsubscribe();
+// ปิดการเช็กชั่วคราว
+// if (role !== "teacher") {
+//   router.replace("/chat");
+//   return;
+// }
 
-}, []);
+await loadReports();
+          await loadReports();
+
+        } catch (err) {
+          console.error(err);
+          alert("เกิดข้อผิดพลาด");
+        }
+
+        setLoading(false);
+
+      }
+    );
+
+    return () => unsubscribe();
+
+  }, []);
 
   async function loadReports() {
+
     try {
+
       const q = query(
         collection(db, "reports"),
         orderBy("createdAt", "desc")
@@ -67,51 +106,115 @@ export default function DashboardPage() {
       })) as Report[];
 
       setReports(data);
-    } catch (error) {
-      console.error(error);
+
+    } catch (err) {
+      console.error(err);
     }
+
   }
 
-  async function updateStatus(id: string, status: string) {
+  async function updateStatus(
+    id: string,
+    status: string
+  ) {
+
     try {
-      await updateDoc(doc(db, "reports", id), {
-        status,
-      });
+
+      await updateDoc(
+        doc(db, "reports", id),
+        {
+          status,
+        }
+      );
 
       loadReports();
-    } catch (error) {
-      console.error(error);
+
+    } catch (err) {
+      console.error(err);
     }
+
   }
 
   async function logout() {
+
     await signOut(auth);
-    router.push("/login");
+
+    router.replace("/login");
+
+  }
+
+  const filteredReports = useMemo(() => {
+
+    return reports.filter((report) =>
+      report.message
+        .toLowerCase()
+        .includes(search.toLowerCase())
+    );
+
+  }, [reports, search]);
+
+  const total = reports.length;
+
+  const waiting = reports.filter(
+    (r) => r.status === "รอตรวจสอบ"
+  ).length;
+
+  const processing = reports.filter(
+    (r) => r.status === "กำลังดำเนินการ"
+  ).length;
+
+  const finished = reports.filter(
+    (r) => r.status === "แก้ไขแล้ว"
+  ).length;
+
+  if (loading) {
+
+    return (
+
+      <main className="min-h-screen flex items-center justify-center">
+
+        <h1 className="text-2xl font-bold">
+          กำลังโหลด Dashboard...
+        </h1>
+
+      </main>
+
+    );
+
   }
 
   return (
-    <main className="min-h-screen bg-gray-100 p-6">
 
-      <div className="max-w-5xl mx-auto">
+    <main className="min-h-screen bg-gray-100">
 
-        <div className="flex justify-between items-center mb-6">
+      <div className="bg-purple-700 text-white p-6 shadow">
 
-          <h1 className="text-3xl font-bold text-purple-700">
-            📊 CyberBuddyAI Dashboard
-          </h1>
+        <div className="max-w-7xl mx-auto flex justify-between items-center">
+
+          <div>
+
+            <h1 className="text-3xl font-bold">
+              🤖 CyberBuddyAI Dashboard
+            </h1>
+
+            <p className="text-purple-100 mt-1">
+              {teacherEmail}
+            </p>
+
+          </div>
 
           <div className="flex gap-3">
 
             <button
               onClick={loadReports}
-              className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl"
+              className="bg-blue-600 hover:bg-blue-700 px-5 py-2 rounded-xl"
             >
               🔄 รีเฟรช
             </button>
 
             <button
               onClick={logout}
-              className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-xl"
+              className="bg-red-600 hover:bg-red-700 px-5 py-2 rounded-xl"
             >
               ออกจากระบบ
             </button>
@@ -120,119 +223,178 @@ export default function DashboardPage() {
 
         </div>
 
-        <div className="bg-white rounded-xl shadow p-5 mb-6">
-<div className="grid grid-cols-3 gap-4 mb-6">
+      </div>
 
-  <div className="bg-yellow-100 p-4 rounded-xl">
-    <p>รอตรวจสอบ</p>
-    <h2 className="text-3xl font-bold">
-      {reports.filter(
-        r => r.status === "รอตรวจสอบ"
-      ).length}
-    </h2>
-  </div>
+      <div className="max-w-7xl mx-auto p-6">
+                {/* การ์ดสรุป */}
 
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-5 mb-8">
 
-  <div className="bg-blue-100 p-4 rounded-xl">
-    <p>กำลังดำเนินการ</p>
-    <h2 className="text-3xl font-bold">
-      {reports.filter(
-        r => r.status === "กำลังดำเนินการ"
-      ).length}
-    </h2>
-  </div>
+          <div className="bg-white rounded-2xl shadow p-5 border-l-8 border-purple-600">
 
+            <p className="text-gray-500">
+              📄 รายงานทั้งหมด
+            </p>
 
-  <div className="bg-green-100 p-4 rounded-xl">
-    <p>แก้ไขแล้ว</p>
-    <h2 className="text-3xl font-bold">
-      {reports.filter(
-        r => r.status === "แก้ไขแล้ว"
-      ).length}
-    </h2>
-  </div>
+            <h2 className="text-4xl font-bold text-purple-700 mt-2">
+              {total}
+            </h2>
 
-</div>
-          <h2 className="text-xl font-bold">
-            จำนวนรายงานทั้งหมด
-          </h2>
+          </div>
 
-          <p className="text-4xl text-purple-600 font-bold">
-            {reports.length}
-          </p>
+          <div className="bg-white rounded-2xl shadow p-5 border-l-8 border-yellow-500">
+
+            <p className="text-gray-500">
+              ⏳ รอตรวจสอบ
+            </p>
+
+            <h2 className="text-4xl font-bold text-yellow-600 mt-2">
+              {waiting}
+            </h2>
+
+          </div>
+
+          <div className="bg-white rounded-2xl shadow p-5 border-l-8 border-blue-600">
+
+            <p className="text-gray-500">
+              🔄 กำลังดำเนินการ
+            </p>
+
+            <h2 className="text-4xl font-bold text-blue-600 mt-2">
+              {processing}
+            </h2>
+
+          </div>
+
+          <div className="bg-white rounded-2xl shadow p-5 border-l-8 border-green-600">
+
+            <p className="text-gray-500">
+              ✅ แก้ไขแล้ว
+            </p>
+
+            <h2 className="text-4xl font-bold text-green-600 mt-2">
+              {finished}
+            </h2>
+
+          </div>
 
         </div>
 
-        <div className="space-y-4">
+        {/* ค้นหา */}
 
-          {reports.map((report) => (
+        <div className="bg-white rounded-2xl shadow p-5 mb-6">
+
+          <input
+            type="text"
+            placeholder="🔍 ค้นหาข้อความในรายงาน..."
+            value={search}
+            onChange={(e)=>setSearch(e.target.value)}
+            className="w-full border rounded-xl p-3"
+          />
+
+        </div>
+
+        {/* รายงาน */}
+
+        <div className="space-y-5">
+
+          {filteredReports.map((report)=>(
 
             <div
               key={report.id}
-              className="bg-white rounded-xl shadow p-5"
+              className="bg-white rounded-2xl shadow-lg p-6"
             >
 
-              <h3 className="font-bold text-lg">
-                📝 รายละเอียดเหตุการณ์
-              </h3>
+              <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
 
-              <p className="mt-3 whitespace-pre-line">
-                {report.message}
-              </p>
+                <div>
 
-              <div className="flex flex-wrap gap-3 mt-4">
+                  <h2 className="text-xl font-bold text-purple-700">
+                    📝 รายงาน Cyberbullying
+                  </h2>
 
-                <span className="bg-yellow-100 px-3 py-1 rounded">
-                  ระดับ: {report.level}
-                </span>
+                  <p className="text-gray-500 text-sm mt-1">
+                    ID : {report.id}
+                  </p>
 
-                <span
-                  className={`px-3 py-1 rounded text-white ${
-                    report.status === "รอตรวจสอบ"
-                      ? "bg-yellow-500"
-                      : report.status === "กำลังดำเนินการ"
-                      ? "bg-blue-600"
-                      : "bg-green-600"
-                  }`}
+                </div>
+
+                <select
+                  value={report.status}
+                  onChange={(e)=>
+                    updateStatus(
+                      report.id,
+                      e.target.value
+                    )
+                  }
+                  className="border rounded-xl px-4 py-2"
                 >
-                  {report.status}
-                </span>
+
+                  <option value="รอตรวจสอบ">
+                    รอตรวจสอบ
+                  </option>
+
+                  <option value="กำลังดำเนินการ">
+                    กำลังดำเนินการ
+                  </option>
+
+                  <option value="แก้ไขแล้ว">
+                    แก้ไขแล้ว
+                  </option>
+
+                </select>
 
               </div>
 
-              <div className="flex gap-3 mt-5">
+              <div className="mt-5">
 
-                <button
-                  onClick={() =>
-                    updateStatus(
-                      report.id,
-                      "กำลังดำเนินการ"
-                    )
-                  }
-                  className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg"
-                >
-                  กำลังดำเนินการ
-                </button>
+                <p className="text-gray-700 whitespace-pre-line leading-7">
+                  {report.message}
+                </p>
 
-                <button
-                  onClick={() =>
-                    updateStatus(
-  report.id,
-  "แก้ไขแล้ว"
-)
+              </div>
+
+              <div className="flex flex-wrap gap-3 mt-6">
+
+                <span className="bg-yellow-100 text-yellow-800 px-4 py-2 rounded-full">
+
+                  ระดับ :
+                  {" "}
+                  {report.level}
+
+                </span>
+
+                <span
+                  className={`px-4 py-2 rounded-full text-white
+
+                  ${
+                    report.status==="รอตรวจสอบ"
+
+                    ? "bg-yellow-500"
+
+                    : report.status==="กำลังดำเนินการ"
+
+                    ? "bg-blue-600"
+
+                    : "bg-green-600"
+
                   }
-                  className="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg"
+
+                  `}
                 >
-                  เสร็จสิ้น
-                </button>
+
+                  {report.status}
+
+                </span>
 
               </div>
 
               {report.createdAt && (
 
-                <p className="text-sm text-gray-500 mt-4">
+                <p className="text-sm text-gray-500 mt-5">
 
                   📅{" "}
+
                   {report.createdAt
                     .toDate()
                     .toLocaleString("th-TH")}
@@ -244,12 +406,17 @@ export default function DashboardPage() {
             </div>
 
           ))}
+                    {filteredReports.length === 0 && (
 
-          {reports.length === 0 && (
+            <div className="bg-white rounded-2xl shadow p-10 text-center">
 
-            <div className="bg-white rounded-xl shadow p-5 text-center text-gray-500">
+              <h2 className="text-2xl font-bold text-gray-500">
+                📭 ยังไม่พบรายงาน
+              </h2>
 
-              ยังไม่มีรายงาน
+              <p className="text-gray-400 mt-2">
+                ไม่มีข้อมูลที่ตรงกับคำค้นหา
+              </p>
 
             </div>
 
@@ -260,5 +427,7 @@ export default function DashboardPage() {
       </div>
 
     </main>
+
   );
+
 }

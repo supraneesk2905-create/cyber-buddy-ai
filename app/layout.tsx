@@ -62,12 +62,7 @@ export default function RootLayout({
                 Report
               </Link>
 
-              <Link
-                href="/dashboard"
-                className="hover:text-yellow-300"
-              >
-                Dashboard
-              </Link>
+            
 
             </nav>
 
